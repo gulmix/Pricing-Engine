@@ -1,0 +1,4 @@
+DROP TABLE IF EXISTS price_list_items;
+DROP TABLE IF EXISTS rules_audit;
+DROP TABLE IF EXISTS rules;
+DROP TABLE IF EXISTS price_lists;
