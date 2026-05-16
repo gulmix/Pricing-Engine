@@ -1,11 +1,14 @@
 package domain
 
 import (
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/shopspring/decimal"
 )
+
+var ErrNotFound = errors.New("not found")
 
 type ConditionOp string
 type ActionType string

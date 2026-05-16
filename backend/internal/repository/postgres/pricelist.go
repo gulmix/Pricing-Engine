@@ -1,0 +1,78 @@
+package postgres
+
+import (
+	"context"
+	"errors"
+
+	"github.com/google/uuid"
+	"github.com/gulmix/pricing-engine/internal/domain"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/shopspring/decimal"
+)
+
+type PriceListRepo struct {
+	db *pgxpool.Pool
+}
+
+func NewPriceListRepo(db *pgxpool.Pool) *PriceListRepo {
+	return &PriceListRepo{db: db}
+}
+
+func (r *PriceListRepo) GetByID(ctx context.Context, id uuid.UUID) (*domain.PriceList, error) {
+	const q = `
+		SELECT id, client_id, name, currency, valid_from,
+		valid_to, created_at, updated_at
+		FROM price_lists WHERE id = $1`
+	return scanPriceList(r.db.QueryRow(ctx, q, id))
+}
+
+func (r *PriceListRepo) GetItemBySKU(ctx context.Context, priceListID uuid.UUID, sku string) (*domain.PriceListItem, error) {
+	const q = `
+		SELECT id, price_list_id, sku, base_price,
+		min_price, max_price
+		FROM price_list_items
+		WHERE price_list_id = $1 AND sku = $2`
+
+	var item domain.PriceListItem
+	var minP, maxP *string
+
+	err := r.db.QueryRow(ctx, q, priceListID, sku).Scan(
+		&item.ID, &item.PriceListID, &item.SKU, &item.BasePrice,
+		&minP, &maxP)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, domain.ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	if minP != nil {
+		d, _ := decimal.NewFromString(*minP)
+		item.MinPrice = &d
+	}
+	if maxP != nil {
+		d, _ := decimal.NewFromString(*maxP)
+		item.MaxPrice = &d
+	}
+	return &item, nil
+}
+
+func (r *PriceListRepo) Create(ctx context.Context, in domain.CreatePriceListInput) (*domain.PriceList, error) {
+	const q = `
+        INSERT INTO price_lists (client_id, name, currency, valid_from, valid_to)
+        VALUES ($1, $2, $3, $4, $5)
+        RETURNING id, client_id, name, currency, valid_from, valid_to, created_at, updated_at`
+
+	return scanPriceList(r.db.QueryRow(ctx, q,
+		in.ClientID, in.Name, in.Currency, in.ValidFrom, in.ValidTo))
+}
+
+func scanPriceList(row interface{ Scan(...any) error }) (*domain.PriceList, error) {
+	var pl domain.PriceList
+	err := row.Scan(&pl.ID, &pl.ClientID, &pl.Name, &pl.Currency, &pl.ValidFrom, &pl.ValidTo, &pl.CreatedAt, &pl.UpdatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, domain.ErrNotFound
+	}
+	return &pl, err
+}
