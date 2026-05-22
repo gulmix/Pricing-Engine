@@ -4,7 +4,7 @@ CREATE TABLE price_lists (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     client_id UUID NOT NULL,
     name TEXT NOT NULL,
-    currency CHAR(3) NOT NULL
+    currency CHAR(3) NOT NULL,
     valid_from TIMESTAMPTZ,
     valid_to TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -20,7 +20,7 @@ CREATE TABLE rules (
     priority INT NOT NULL DEFAULT 0,
     condition_tree JSONB NOT NULL DEFAULT '{}',
     action JSONB NOT NULL DEFAULT '{}',
-    active BOOLEAN NOT NULL TRUE,
+    active BOOLEAN NOT NULL DEFAULT TRUE,
     version INT NOT NULL DEFAULT 1,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -41,7 +41,7 @@ CREATE TABLE rules_audit (
 
 CREATE INDEX idx_rules_audit_rule ON rules_audit(rule_id, version);
 
-CREATE price_list_items (
+CREATE TABLE price_list_items (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     price_list_id UUID NOT NULL REFERENCES price_lists(id) ON DELETE CASCADE,
     sku TEXT NOT NULL,

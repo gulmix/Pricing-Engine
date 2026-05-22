@@ -17,7 +17,7 @@ func NewEvaluator(rules repository.RuleRepository) *Evaluator {
 	return &Evaluator{rules: rules}
 }
 
-func (e *Evaluator) Evaluator(ctx context.Context, item *domain.PriceListItem, evalCtx *domain.EvaluationContext) (*domain.EvaluationResult, error) {
+func (e *Evaluator) Evaluate(ctx context.Context, item *domain.PriceListItem, evalCtx *domain.EvaluationContext) (*domain.EvaluationResult, error) {
 	rules, err := e.rules.List(ctx, domain.RuleFilter{
 		PriceListID: &evalCtx.PriceListID,
 		ActiveOnly:  true,

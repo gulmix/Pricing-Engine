@@ -34,3 +34,17 @@ type CreatePriceListInput struct {
 	ValidFrom *time.Time `json:"valid_from"`
 	ValidTo   *time.Time `json:"valid_to"`
 }
+
+type CreatePriceListItemInput struct {
+	SKU       string           `json:"sku" validate:"required,min=1,max=100"`
+	BasePrice decimal.Decimal  `json:"base_price" validate:"required"`
+	MinPrice  *decimal.Decimal `json:"min_price"`
+	MaxPrice  *decimal.Decimal `json:"max_price"`
+}
+
+type UpdatePriceListInput struct {
+	Name      *string    `json:"name"      validate:"omitempty,min=1,max=255"`
+	Currency  *string    `json:"currency"  validate:"omitempty,len=3"`
+	ValidFrom *time.Time `json:"valid_from"`
+	ValidTo   *time.Time `json:"valid_to"`
+}
