@@ -1,0 +1,83 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"net/http"
+	"os/signal"
+	"syscall"
+
+	"github.com/gulmix/pricing-engine/internal/cache/redis"
+	"github.com/gulmix/pricing-engine/internal/config"
+	"github.com/gulmix/pricing-engine/internal/engine"
+	"github.com/gulmix/pricing-engine/internal/repository/postgres"
+	"github.com/gulmix/pricing-engine/internal/service"
+	transport "github.com/gulmix/pricing-engine/internal/transport/http"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"go.uber.org/zap"
+)
+
+func main() {
+	cfg, err := config.Load()
+	if err != nil {
+		log.Fatalf("config: %v", err)
+	}
+	log, err := zap.NewProduction()
+	if err != nil {
+		log.Fatal("logger init failed", zap.Error(err))
+	}
+	defer log.Sync()
+
+	poolCfg, err := pgxpool.ParseConfig(cfg.Postgres.DSN)
+	if err != nil {
+		log.Fatal("postgres config", zap.Error(err))
+	}
+	poolCfg.MaxConns = cfg.Postgres.MaxConns
+
+	pool, err := pgxpool.NewWithConfig(context.Background(), poolCfg)
+	if err != nil {
+		log.Fatal("postgres connect", zap.Error(err))
+	}
+	defer pool.Close()
+
+	redisClient := redis.New(cfg.Redis.Addr, cfg.Redis.Password, cfg.Redis.DB)
+
+	plRepo := postgres.NewPriceListRepo(pool)
+	ruleRepo := postgres.NewRuleRepo(pool)
+
+	evaluator := engine.NewEvaluator(ruleRepo)
+
+	plSvc := service.NewPriceListService(plRepo, redisClient)
+	ruleSvc := service.NewRuleService(ruleRepo, redisClient)
+	evalSvc := service.NewEvaluationService(plRepo, evaluator, redisClient, cfg.Evaluation.CacheTTL)
+
+	router := transport.NewRouter(log, plSvc, ruleSvc, evalSvc)
+
+	srv := &http.Server{
+		Addr:         fmt.Sprintf(":%d", cfg.HTTP.Port),
+		Handler:      router,
+		ReadTimeout:  cfg.HTTP.ReadTimeout,
+		WriteTimeout: cfg.HTTP.WriteTimeout,
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
+	defer stop()
+
+	go func() {
+		log.Info("server started", zap.String("addr", srv.Addr))
+		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			log.Fatal("server error", zap.Error(err))
+		}
+	}()
+
+	<-ctx.Done()
+	log.Info("shutting down...")
+
+	shutCtx, cancel := context.WithTimeout(context.Background(), cfg.HTTP.ShutdownTimeout)
+	defer cancel()
+
+	if err := srv.Shutdown(shutCtx); err != nil {
+		log.Error("shutdown error", zap.Error(err))
+	}
+}
