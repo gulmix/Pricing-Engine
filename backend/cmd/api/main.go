@@ -8,6 +8,7 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/gulmix/pricing-engine/internal/auth"
 	"github.com/gulmix/pricing-engine/internal/cache/redis"
 	"github.com/gulmix/pricing-engine/internal/config"
 	"github.com/gulmix/pricing-engine/internal/engine"
@@ -45,14 +46,17 @@ func main() {
 
 	plRepo := postgres.NewPriceListRepo(pool)
 	ruleRepo := postgres.NewRuleRepo(pool)
+	userRepo := postgres.NewUserRepo(pool)
 
 	evaluator := engine.NewEvaluator(ruleRepo)
+	tokenManager := auth.NewTokenManager(cfg.JWT.Secret, cfg.JWT.AccessTTL, cfg.JWT.RefreshTTL)
 
 	plSvc := service.NewPriceListService(plRepo, redisClient)
 	ruleSvc := service.NewRuleService(ruleRepo, redisClient)
 	evalSvc := service.NewEvaluationService(plRepo, evaluator, redisClient, cfg.Evaluation.CacheTTL)
+	authSvc := service.NewAuthService(userRepo, tokenManager, redisClient)
 
-	router := transport.NewRouter(log, plSvc, ruleSvc, evalSvc)
+	router := transport.NewRouter(log, tokenManager, authSvc, plSvc, ruleSvc, evalSvc)
 
 	srv := &http.Server{
 		Addr:         fmt.Sprintf(":%d", cfg.HTTP.Port),

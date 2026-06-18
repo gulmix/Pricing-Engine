@@ -3,13 +3,14 @@ package http
 import (
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
+	"github.com/gulmix/pricing-engine/internal/auth"
 	"github.com/gulmix/pricing-engine/internal/service"
 	"github.com/gulmix/pricing-engine/internal/transport/http/handler"
 	"github.com/gulmix/pricing-engine/internal/transport/http/middleware"
 	"go.uber.org/zap"
 )
 
-func NewRouter(log *zap.Logger, plSvc *service.PriceListService, ruleSvc *service.RuleService, evalSvc *service.EvaluationService) *gin.Engine {
+func NewRouter(log *zap.Logger, tokenManager *auth.TokenManager, authSvc *service.AuthService, plSvc *service.PriceListService, ruleSvc *service.RuleService, evalSvc *service.EvaluationService) *gin.Engine {
 	gin.SetMode(gin.ReleaseMode)
 
 	r := gin.New()
@@ -19,28 +20,40 @@ func NewRouter(log *zap.Logger, plSvc *service.PriceListService, ruleSvc *servic
 
 	v1 := r.Group("/api/v1")
 	{
-		evalH := handler.NewEvaluateHandler(evalSvc, v)
-		v1.POST("/evaluate", evalH.Handle)
-
-		plH := handler.NewPriceListHandler(plSvc, v)
-		ruleH := handler.NewRuleHandler(ruleSvc, v)
-
-		pl := v1.Group("/price-lists")
+		authH := handler.NewAuthHandler(authSvc, v)
+		authGroup := v1.Group("/auth")
 		{
-			pl.GET("", plH.List)
-			pl.POST("", plH.Create)
-			pl.GET("/:id", plH.GetByID)
-			pl.PUT("/:id", plH.Update)
-			pl.DELETE("/:id", plH.Delete)
+			authGroup.POST("/register", authH.Register)
+			authGroup.POST("/login", authH.Login)
+			authGroup.POST("/refresh", authH.Refresh)
+		}
 
-			pl.GET("/:id/items", plH.ListItems)
-			pl.POST("/:id/items", plH.CreateItem)
+		secured := v1.Group("")
+		secured.Use(middleware.JWTAuth(tokenManager))
+		{
+			evalH := handler.NewEvaluateHandler(evalSvc, v)
+			secured.POST("/evaluate", evalH.Handle)
 
-			pl.GET("/:id/rules", ruleH.List)
-			pl.POST("/:id/rules", ruleH.Create)
-			pl.GET("/:id/rules/:ruleId", ruleH.GetByID)
-			pl.PUT("/:id/rules/:ruleId", ruleH.Update)
-			pl.DELETE("/:id/rules/:ruleId", ruleH.Delete)
+			plH := handler.NewPriceListHandler(plSvc, v)
+			ruleH := handler.NewRuleHandler(ruleSvc, v)
+
+			pl := secured.Group("/price-lists")
+			{
+				pl.GET("", plH.List)
+				pl.POST("", plH.Create)
+				pl.GET("/:id", plH.GetByID)
+				pl.PUT("/:id", plH.Update)
+				pl.DELETE("/:id", plH.Delete)
+
+				pl.GET("/:id/items", plH.ListItems)
+				pl.POST("/:id/items", plH.CreateItem)
+
+				pl.GET("/:id/rules", ruleH.List)
+				pl.POST("/:id/rules", ruleH.Create)
+				pl.GET("/:id/rules/:ruleId", ruleH.GetByID)
+				pl.PUT("/:id/rules/:ruleId", ruleH.Update)
+				pl.DELETE("/:id/rules/:ruleId", ruleH.Delete)
+			}
 		}
 	}
 
