@@ -1,0 +1,46 @@
+syntax = "proto3";
+
+package pricing.v1;
+
+option go_package = "github.com/gulmix/pricing-engine/api/proto/pricing;pricingpb";
+
+import "google/protobuf/timestamp.proto";
+
+service PricingService {
+    rpc EvaluatePrice(EvalRequest) returns (EvalResponse);
+}
+
+message EvalRequest {
+    string price_list_id = 1;
+    string sku = 2;
+    ClientAttrs client = 3;
+    OrderAttrs order = 4;
+    google.protobuf.Timestamp at = 5;
+}
+
+message ClientAttrs {
+    string id = 1;
+    string segment = 2;
+    int32 tenure_months = 3;
+    double annual_volume = 4;
+}
+
+message OrderAttrs {
+    string total = 1;
+    int32 line_count = 2;
+}
+
+message EvalResponse {
+    string base_price = 1;
+    string final_price = 2;
+    string currency = 3;
+    repeated AppliedRule applied_rules = 4;
+    bool cache_hit = 5;
+}
+
+message AppliedRule {
+    string rule_id = 1;
+    string name = 2;
+    int32 priority = 3;
+    string delta = 4;
+}

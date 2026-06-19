@@ -14,6 +14,10 @@ type Config struct {
 		ShutdownTimeout time.Duration `env:"HTTP_SHUTDOWN_TIMEOUT" env-default:"10s"`
 	}
 
+	GRPC struct {
+		Port int `env:"GRPC_PORT" env-default:"9090"`
+	}
+
 	Postgres struct {
 		DSN      string `env:"POSTGRES_DSN" env-required:"true"`
 		MaxConns int32  `env:"POSTGRES_MAX_CONNS" env-default:"20"`

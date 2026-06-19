@@ -14,6 +14,7 @@ import (
 	"github.com/gulmix/pricing-engine/internal/engine"
 	"github.com/gulmix/pricing-engine/internal/repository/postgres"
 	"github.com/gulmix/pricing-engine/internal/service"
+	grpct "github.com/gulmix/pricing-engine/internal/transport/grpc"
 	transport "github.com/gulmix/pricing-engine/internal/transport/http"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.uber.org/zap"
@@ -68,10 +69,23 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
 
+	grpcHandler := grpct.NewPricingHandler(evalSvc)
+	grpcSrv, err := grpct.NewServer(fmt.Sprintf(":%d", cfg.GRPC.Port), grpcHandler, log)
+	if err != nil {
+		log.Fatal("grpc listen", zap.Error(err))
+	}
+
 	go func() {
-		log.Info("server started", zap.String("addr", srv.Addr))
+		log.Info("http server started", zap.String("addr", srv.Addr))
 		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-			log.Fatal("server error", zap.Error(err))
+			log.Fatal("http server error", zap.Error(err))
+		}
+	}()
+
+	go func() {
+		log.Info("grpc server started", zap.String("addr", grpcSrv.Addr()))
+		if err := grpcSrv.Serve(); err != nil {
+			log.Fatal("grpc server error", zap.Error(err))
 		}
 	}()
 
@@ -81,7 +95,8 @@ func main() {
 	shutCtx, cancel := context.WithTimeout(context.Background(), cfg.HTTP.ShutdownTimeout)
 	defer cancel()
 
+	grpcSrv.GracefulStop()
 	if err := srv.Shutdown(shutCtx); err != nil {
-		log.Error("shutdown error", zap.Error(err))
+		log.Error("http shutdown error", zap.Error(err))
 	}
 }
