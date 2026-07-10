@@ -38,6 +38,13 @@ type Config struct {
 	Evaluation struct {
 		CacheTTL time.Duration `env:"EVAL_CACHE_TTL" env-default:"5m"`
 	}
+
+	ML struct {
+		Enabled     bool          `env:"ML_ENABLED"       env-default:"true"`
+		BaseURL     string        `env:"ML_BASE_URL"      env-default:"http://localhost:8000"`
+		Timeout     time.Duration `env:"ML_TIMEOUT"       env-default:"2s"`
+		HorizonDays int           `env:"ML_HORIZON_DAYS"  env-default:"30"`
+	}
 }
 
 func Load() (*Config, error) {

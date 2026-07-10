@@ -40,4 +40,26 @@ type EvaluationResult struct {
 	Currency     string          `json:"currency"`
 	AppliedRules []AppliedRule   `json:"applied_rules"`
 	CacheHit     bool            `json:"cache_hit"`
+	Forecast     *DemandForecast `json:"forecast,omitempty"`
+}
+
+type DemandForecast struct {
+	PredictedDemand    float64    `json:"predicted_demand"`
+	DailyMean          float64    `json:"daily_mean"`
+	ConfidenceInterval [2]float64 `json:"confidence_interval"`
+	HorizonDays        int        `json:"horizon_days"`
+	Model              string     `json:"model"`
+	ModelVersion       string     `json:"model_version,omitempty"`
+}
+
+type ForecastInput struct {
+	SKU         string
+	Client      ClientAttrs
+	HorizonDays int
+	History     []SalesPoint
+}
+
+type SalesPoint struct {
+	Day string  `json:"day"` // YYYY-MM-DD
+	Qty float64 `json:"qty"`
 }

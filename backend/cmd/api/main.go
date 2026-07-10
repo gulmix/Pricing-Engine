@@ -12,6 +12,7 @@ import (
 	"github.com/gulmix/pricing-engine/internal/cache/redis"
 	"github.com/gulmix/pricing-engine/internal/config"
 	"github.com/gulmix/pricing-engine/internal/engine"
+	"github.com/gulmix/pricing-engine/internal/forecast"
 	"github.com/gulmix/pricing-engine/internal/repository/postgres"
 	"github.com/gulmix/pricing-engine/internal/service"
 	grpct "github.com/gulmix/pricing-engine/internal/transport/grpc"
@@ -52,9 +53,14 @@ func main() {
 	evaluator := engine.NewEvaluator(ruleRepo)
 	tokenManager := auth.NewTokenManager(cfg.JWT.Secret, cfg.JWT.AccessTTL, cfg.JWT.RefreshTTL)
 
+	var forecaster service.Forecaster
+	if cfg.ML.Enabled {
+		forecaster = forecast.NewClient(cfg.ML.BaseURL, cfg.ML.Timeout)
+	}
+
 	plSvc := service.NewPriceListService(plRepo, redisClient)
 	ruleSvc := service.NewRuleService(ruleRepo, redisClient)
-	evalSvc := service.NewEvaluationService(plRepo, evaluator, redisClient, cfg.Evaluation.CacheTTL)
+	evalSvc := service.NewEvaluationService(plRepo, evaluator, redisClient, cfg.Evaluation.CacheTTL, forecaster, cfg.ML.HorizonDays, log)
 	authSvc := service.NewAuthService(userRepo, tokenManager, redisClient)
 
 	router := transport.NewRouter(log, tokenManager, authSvc, plSvc, ruleSvc, evalSvc)

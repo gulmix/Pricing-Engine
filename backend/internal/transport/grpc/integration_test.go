@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/shopspring/decimal"
+	"go.uber.org/zap"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
@@ -96,6 +97,9 @@ func newTestService(items map[string]*domain.PriceListItem) *service.EvaluationS
 		evaluator,
 		&mapCache{m: map[string][]byte{}},
 		time.Minute,
+		nil,
+		30,
+		zap.NewNop(),
 	)
 }
 
