@@ -37,12 +37,13 @@ type clientAttrs struct {
 }
 
 type forecastResp struct {
-	PredictedDemand    float64    `json:"predicted_demand"`
-	DailyMean          float64    `json:"daily_mean"`
-	ConfidenceInterval [2]float64 `json:"confidence_interval"`
-	HorizonDays        int        `json:"horizon_days"`
-	Model              string     `json:"model"`
-	ModelVersion       string     `json:"model_version"`
+	PredictedDemand    float64                `json:"predicted_demand"`
+	DailyMean          float64                `json:"daily_mean"`
+	ConfidenceInterval [2]float64             `json:"confidence_interval"`
+	HorizonDays        int                    `json:"horizon_days"`
+	Model              string                 `json:"model"`
+	ModelVersion       string                 `json:"model_version"`
+	Daily              []domain.ForecastPoint `json:"daily"`
 }
 
 func (c *Client) Forecast(ctx context.Context, in domain.ForecastInput) (*domain.DemandForecast, error) {
@@ -85,5 +86,6 @@ func (c *Client) Forecast(ctx context.Context, in domain.ForecastInput) (*domain
 		HorizonDays:        r.HorizonDays,
 		Model:              r.Model,
 		ModelVersion:       r.ModelVersion,
+		Daily:              r.Daily,
 	}, nil
 }

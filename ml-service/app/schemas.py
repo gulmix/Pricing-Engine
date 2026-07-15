@@ -11,6 +11,12 @@ class SalesPoint(BaseModel):
     day: date
     qty: float
 
+class DailyPoint(BaseModel):
+    day: str
+    p10: float
+    p50: float
+    p90: float
+
 class ForecastRequest(BaseModel):
     sku: str = Field(..., min_length=1)
     client: ClientAttrs = ClientAttrs()
@@ -25,6 +31,7 @@ class ForecastResponse(BaseModel):
     confidence_interval: tuple[float, float]
     model: Literal["trained", "fallback"]
     model_version: str | None = None
+    daily: list[DailyPoint] = []
 
 class TrainPoint(BaseModel):
     day: date

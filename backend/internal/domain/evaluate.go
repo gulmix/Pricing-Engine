@@ -43,13 +43,21 @@ type EvaluationResult struct {
 	Forecast     *DemandForecast `json:"forecast,omitempty"`
 }
 
+type ForecastPoint struct {
+	Day string  `json:"day"`
+	P10 float64 `json:"p10"`
+	P50 float64 `json:"p50"`
+	P90 float64 `json:"p90"`
+}
+
 type DemandForecast struct {
-	PredictedDemand    float64    `json:"predicted_demand"`
-	DailyMean          float64    `json:"daily_mean"`
-	ConfidenceInterval [2]float64 `json:"confidence_interval"`
-	HorizonDays        int        `json:"horizon_days"`
-	Model              string     `json:"model"`
-	ModelVersion       string     `json:"model_version,omitempty"`
+	PredictedDemand    float64         `json:"predicted_demand"`
+	DailyMean          float64         `json:"daily_mean"`
+	ConfidenceInterval [2]float64      `json:"confidence_interval"`
+	HorizonDays        int             `json:"horizon_days"`
+	Model              string          `json:"model"`
+	ModelVersion       string          `json:"model_version,omitempty"`
+	Daily              []ForecastPoint `json:"daily,omitempty"`
 }
 
 type ForecastInput struct {

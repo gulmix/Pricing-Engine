@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/gulmix/pricing-engine/internal/auth"
 	"github.com/gulmix/pricing-engine/internal/cache"
 	"github.com/gulmix/pricing-engine/internal/domain"
 	"github.com/gulmix/pricing-engine/internal/engine"
@@ -20,6 +21,7 @@ type Forecaster interface {
 
 type EvaluationService struct {
 	priceLists  repository.PriceListRepository
+	evalLogs    repository.EvaluationRepository
 	evaluator   *engine.Evaluator
 	cache       cache.Cache
 	cacheTTL    time.Duration
@@ -30,6 +32,7 @@ type EvaluationService struct {
 
 func NewEvaluationService(
 	priceLists repository.PriceListRepository,
+	evalLogs repository.EvaluationRepository,
 	evaluator *engine.Evaluator,
 	cache cache.Cache,
 	cacheTTL time.Duration,
@@ -39,6 +42,7 @@ func NewEvaluationService(
 ) *EvaluationService {
 	return &EvaluationService{
 		priceLists:  priceLists,
+		evalLogs:    evalLogs,
 		evaluator:   evaluator,
 		cache:       cache,
 		cacheTTL:    cacheTTL,
@@ -70,11 +74,17 @@ func (s *EvaluationService) Evaluate(ctx context.Context, evalCtx domain.Evaluat
 		return nil, err
 	}
 
+	if pl, err := s.priceLists.GetByID(ctx, evalCtx.PriceListID); err == nil {
+		result.Currency = pl.Currency
+	}
+
 	result.Forecast = s.tryForecast(ctx, evalCtx)
 
 	if data, jsonErr := json.Marshal(result); jsonErr == nil {
 		_ = s.cache.Set(ctx, key, data, s.cacheTTL)
 	}
+
+	s.logEvaluation(ctx, evalCtx, result)
 
 	return result, nil
 }
@@ -108,4 +118,38 @@ func (s *EvaluationService) tryForecast(ctx context.Context, evalCtx domain.Eval
 	}
 
 	return fc
+}
+
+func (s *EvaluationService) logEvaluation(ctx context.Context, evalCtx domain.EvaluationContext, result *domain.EvaluationResult) {
+	if s.evalLogs == nil {
+		return
+	}
+
+	entry := &domain.EvaluationLog{
+		UserID:       auth.UserIDFromContext(ctx),
+		PriceListID:  evalCtx.PriceListID,
+		SKU:          evalCtx.SKU,
+		BasePrice:    result.BasePrice,
+		FinalPrice:   result.FinalPrice,
+		Currency:     result.Currency,
+		AppliedRules: result.AppliedRules,
+		CacheHit:     false,
+	}
+
+	go func() {
+		bgCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+
+		if err := s.evalLogs.Create(bgCtx, entry); err != nil {
+			s.log.Warn("failed to log evaluation", zap.String("sku", entry.SKU), zap.Error(err))
+		}
+	}()
+}
+
+func (s *EvaluationService) RecentLogs(ctx context.Context, limit int) ([]*domain.EvaluationLog, error) {
+	return s.evalLogs.List(ctx, limit)
+}
+
+func (s *EvaluationService) Stats(ctx context.Context) (*domain.EvaluationStats, error) {
+	return s.evalLogs.Stats(ctx)
 }

@@ -49,6 +49,7 @@ func main() {
 	plRepo := postgres.NewPriceListRepo(pool)
 	ruleRepo := postgres.NewRuleRepo(pool)
 	userRepo := postgres.NewUserRepo(pool)
+	evalRepo := postgres.NewEvaluationRepo(pool)
 
 	evaluator := engine.NewEvaluator(ruleRepo)
 	tokenManager := auth.NewTokenManager(cfg.JWT.Secret, cfg.JWT.AccessTTL, cfg.JWT.RefreshTTL)
@@ -60,10 +61,11 @@ func main() {
 
 	plSvc := service.NewPriceListService(plRepo, redisClient)
 	ruleSvc := service.NewRuleService(ruleRepo, redisClient)
-	evalSvc := service.NewEvaluationService(plRepo, evaluator, redisClient, cfg.Evaluation.CacheTTL, forecaster, cfg.ML.HorizonDays, log)
+	evalSvc := service.NewEvaluationService(plRepo, evalRepo, evaluator, redisClient, cfg.Evaluation.CacheTTL, forecaster, cfg.ML.HorizonDays, log)
 	authSvc := service.NewAuthService(userRepo, tokenManager, redisClient)
+	analyticsSvc := service.NewAnalyticsService(forecaster)
 
-	router := transport.NewRouter(log, tokenManager, authSvc, plSvc, ruleSvc, evalSvc)
+	router := transport.NewRouter(log, tokenManager, authSvc, plSvc, ruleSvc, evalSvc, analyticsSvc)
 
 	srv := &http.Server{
 		Addr:         fmt.Sprintf(":%d", cfg.HTTP.Port),

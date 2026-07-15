@@ -53,6 +53,10 @@ func (f *fakePLRepo) GetItemBySKU(_ context.Context, _ uuid.UUID, sku string) (*
 	return nil, domain.ErrNotFound
 }
 
+func (f *fakePLRepo) GetByID(_ context.Context, id uuid.UUID) (*domain.PriceList, error) {
+	return &domain.PriceList{ID: id, Currency: "USD"}, nil
+}
+
 type fakeRuleRepo struct {
 	repository.RuleRepository
 }
@@ -94,6 +98,7 @@ func newTestService(items map[string]*domain.PriceListItem) *service.EvaluationS
 	evaluator := engine.NewEvaluator(&fakeRuleRepo{})
 	return service.NewEvaluationService(
 		&fakePLRepo{items: items},
+		nil,
 		evaluator,
 		&mapCache{m: map[string][]byte{}},
 		time.Minute,

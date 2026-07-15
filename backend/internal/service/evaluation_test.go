@@ -35,6 +35,10 @@ func (f fakePriceLists) GetItemBySKU(ctx context.Context, priceListID uuid.UUID,
 	return f.item, nil
 }
 
+func (f fakePriceLists) GetByID(ctx context.Context, id uuid.UUID) (*domain.PriceList, error) {
+	return &domain.PriceList{ID: id, Currency: "USD"}, nil
+}
+
 type fakeRules struct {
 	repository.RuleRepository
 }
@@ -71,6 +75,7 @@ func newTestEvalSvc(t *testing.T, fc Forecaster) *EvaluationService {
 
 	return NewEvaluationService(
 		prices,
+		nil,
 		evaluator,
 		noopCache{},
 		time.Minute,

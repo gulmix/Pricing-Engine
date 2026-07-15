@@ -150,3 +150,17 @@ func (h *PriceListHandler) CreateItem(c *gin.Context) {
 	}
 	respond(c, http.StatusCreated, item)
 }
+
+func (h *PriceListHandler) DeleteItem(c *gin.Context) {
+	itemID, err := uuid.Parse(c.Param("itemId"))
+	if err != nil {
+		respondErr(c, http.StatusBadRequest, "invalid item id")
+		return
+	}
+
+	if err := h.svc.DeleteItem(c.Request.Context(), itemID); err != nil {
+		handleErr(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}

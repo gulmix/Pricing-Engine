@@ -10,7 +10,7 @@ import (
 	"go.uber.org/zap"
 )
 
-func NewRouter(log *zap.Logger, tokenManager *auth.TokenManager, authSvc *service.AuthService, plSvc *service.PriceListService, ruleSvc *service.RuleService, evalSvc *service.EvaluationService) *gin.Engine {
+func NewRouter(log *zap.Logger, tokenManager *auth.TokenManager, authSvc *service.AuthService, plSvc *service.PriceListService, ruleSvc *service.RuleService, evalSvc *service.EvaluationService, analyticsSvc *service.AnalyticsService) *gin.Engine {
 	gin.SetMode(gin.ReleaseMode)
 
 	r := gin.New()
@@ -34,6 +34,13 @@ func NewRouter(log *zap.Logger, tokenManager *auth.TokenManager, authSvc *servic
 			evalH := handler.NewEvaluateHandler(evalSvc, v)
 			secured.POST("/evaluate", evalH.Handle)
 
+			logH := handler.NewEvaluationLogHandler(evalSvc)
+			secured.GET("/evaluations", logH.List)
+			secured.GET("/evaluations/stats", logH.Stats)
+
+			anH := handler.NewAnalyticsHandler(analyticsSvc)
+			secured.GET("/analytics/forecast/:sku", anH.Forecast)
+
 			plH := handler.NewPriceListHandler(plSvc, v)
 			ruleH := handler.NewRuleHandler(ruleSvc, v)
 
@@ -47,6 +54,7 @@ func NewRouter(log *zap.Logger, tokenManager *auth.TokenManager, authSvc *servic
 
 				pl.GET("/:id/items", plH.ListItems)
 				pl.POST("/:id/items", plH.CreateItem)
+				pl.DELETE("/:id/items/:itemId", plH.DeleteItem)
 
 				pl.GET("/:id/rules", ruleH.List)
 				pl.POST("/:id/rules", ruleH.Create)

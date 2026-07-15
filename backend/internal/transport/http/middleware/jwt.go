@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	"github.com/gulmix/pricing-engine/internal/auth"
 )
 
@@ -35,6 +36,11 @@ func JWTAuth(tm *auth.TokenManager) gin.HandlerFunc {
 
 		c.Set(UserIDKey, claims.Subject)
 		c.Set(RoleKey, string(claims.Role))
+
+		if uid, err := uuid.Parse(claims.Subject); err == nil {
+			c.Request = c.Request.WithContext(auth.WithUserID(c.Request.Context(), uid))
+		}
+
 		c.Next()
 	}
 }
